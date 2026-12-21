@@ -102,9 +102,10 @@ def test_yahoo_provider_writes_raw_snapshot_without_network(
 ) -> None:
     monkeypatch.setattr(yahoo, "_download_one", lambda ticker, start, end: yahoo_fixture())
 
-    bundles = yahoo.YahooFinanceProvider(tmp_path).fetch_daily(
-        ("SPY",), date(2020, 1, 1)
-    )
+    bundles = yahoo.YahooFinanceProvider(
+        raw_directory=tmp_path,
+        normalized_directory=tmp_path / "normalized",
+    ).fetch_daily(("SPY",), date(2020, 1, 1))
 
     assert set(bundles) == {"SPY"}
     bundle = bundles["SPY"]
@@ -114,3 +115,5 @@ def test_yahoo_provider_writes_raw_snapshot_without_network(
     assert len(list((tmp_path / "snapshots").glob("SPY_*.csv"))) == 1
     assert len(list((tmp_path / "snapshots").glob("snapshot_*.json"))) == 1
     assert (tmp_path / "SPY.csv").exists()
+    parquet_files = list((tmp_path / "normalized").rglob("*.parquet"))
+    assert len(parquet_files) == 3
