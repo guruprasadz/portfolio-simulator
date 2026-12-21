@@ -147,6 +147,7 @@ class PortfolioState:
     positions: dict[str, Decimal] = field(default_factory=dict)
     orders: dict[str, OrderState] = field(default_factory=dict)
     receivables: dict[str, Decimal] = field(default_factory=dict)
+    receivable_timestamps: dict[str, datetime] = field(default_factory=dict)
     payables: dict[str, Decimal] = field(default_factory=dict)
     cost_basis: dict[str, Decimal] = field(default_factory=dict)
     marks: dict[str, Decimal] = field(default_factory=dict)
@@ -286,6 +287,7 @@ def apply_event(state: PortfolioState, event: LedgerEvent) -> PortfolioState:
         if next_state.positions.get(event.ticker, ZERO) <= ZERO:
             raise ValueError("Distribution entitlement requires a long position")
         next_state.receivables[event.entitlement_id] = event.amount
+        next_state.receivable_timestamps[event.entitlement_id] = event.timestamp
 
     elif isinstance(event, DistributionDeclaration):
         _require_positive(event.amount_per_share, "Distribution amount per share")
@@ -301,6 +303,7 @@ def apply_event(state: PortfolioState, event: LedgerEvent) -> PortfolioState:
         next_state.receivables[event.entitlement_id] = (
             entitled_quantity * event.amount_per_share
         )
+        next_state.receivable_timestamps[event.entitlement_id] = event.timestamp
 
     elif isinstance(event, DistributionSettlement):
         _require_positive(event.amount, "Settlement amount")
@@ -309,9 +312,13 @@ def apply_event(state: PortfolioState, event: LedgerEvent) -> PortfolioState:
             raise ValueError("Settlement references an unknown entitlement")
         if event.amount > outstanding:
             raise ValueError("Settlement exceeds the outstanding receivable")
+        recognized_at = next_state.receivable_timestamps[event.entitlement_id]
+        if event.timestamp.date() <= recognized_at.date():
+            raise ValueError("Distribution settlement must occur after its ex-date")
         remaining = outstanding - event.amount
         if remaining == ZERO:
             del next_state.receivables[event.entitlement_id]
+            del next_state.receivable_timestamps[event.entitlement_id]
         else:
             next_state.receivables[event.entitlement_id] = remaining
         next_state.cash += event.amount
@@ -340,6 +347,8 @@ def apply_event(state: PortfolioState, event: LedgerEvent) -> PortfolioState:
 
     elif isinstance(event, Split):
         _require_positive(event.ratio, "Split ratio")
+        if not event.ticker or event.ticker != event.ticker.upper():
+            raise ValueError("Ticker must be a non-empty uppercase symbol")
         quantity = next_state.positions.get(event.ticker, ZERO)
         if quantity <= ZERO:
             raise ValueError("Split requires an existing long position")
