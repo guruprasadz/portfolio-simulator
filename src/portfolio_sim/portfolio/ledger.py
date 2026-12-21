@@ -153,6 +153,8 @@ class PortfolioState:
     processed_payable_ids: set[str] = field(default_factory=set)
     cost_basis: dict[str, Decimal] = field(default_factory=dict)
     marks: dict[str, Decimal] = field(default_factory=dict)
+    mark_timestamps: dict[str, datetime] = field(default_factory=dict)
+    nav_by_timestamp: dict[datetime, Decimal] = field(default_factory=dict)
     processed_event_ids: set[str] = field(default_factory=set)
     last_sequence: int = 0
 
@@ -396,6 +398,17 @@ def apply_event(state: PortfolioState, event: LedgerEvent) -> PortfolioState:
         if not event.ticker:
             raise ValueError("Ticker must not be empty")
         next_state.marks[event.ticker] = event.price
+        next_state.mark_timestamps[event.ticker] = event.timestamp
+        held_tickers = [
+            ticker
+            for ticker, quantity in next_state.positions.items()
+            if quantity != ZERO
+        ]
+        if held_tickers and all(
+            next_state.mark_timestamps.get(ticker) == event.timestamp
+            for ticker in held_tickers
+        ):
+            next_state.nav_by_timestamp[event.timestamp] = next_state.nav()
 
     else:
         raise TypeError(f"Unsupported ledger event type: {type(event).__name__}")
