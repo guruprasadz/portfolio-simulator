@@ -5,12 +5,15 @@ from decimal import Decimal
 import pytest
 
 from portfolio_sim.portfolio.ledger import (
+    DistributionDeclaration,
     DistributionEntitlement,
     DistributionSettlement,
     Fee,
     Fill,
     Funding,
     OrderIntent,
+    PayableAccrual,
+    PayableSettlement,
     PortfolioState,
     Side,
     Split,
@@ -134,7 +137,110 @@ def test_split_changes_quantity_without_changing_nav_at_adjusted_mark() -> None:
     assert after.nav() == D("1000")
 
 
-def test_nav_requires_a_mark_for_every_held_position() -> None:
+
+
+def test_distribution_declaration_uses_shares_held_at_ex_date_boundary() -> None:
+    events = [
+        funding(),
+        buy_order(quantity="5"),
+        buy_fill(quantity="5", price="100"),
+        DistributionDeclaration(
+            "event-4", 4, event_time(4), "dist-ex-1", "SPY", D("2.50")
+        ),
+        OrderIntent(
+            "event-5", 5, event_time(5), "order-2", "SPY", Side.SELL, D("2")
+        ),
+        Fill(
+            "event-6", 6, event_time(6), "order-2", "SPY", Side.SELL, D("2"), D("100")
+        ),
+    ]
+
+    state = replay(events)
+
+    assert state.positions["SPY"] == D("3")
+    assert state.total_receivables == D("12.50")
+    assert state.cash == D("700")
+
+
+def test_distribution_settlement_must_follow_ex_date() -> None:
+    events = [
+        funding(),
+        buy_order(quantity="2"),
+        buy_fill(quantity="2", price="100"),
+        DistributionDeclaration(
+            "event-4", 4, event_time(4), "dist-ex-1", "SPY", D("1")
+        ),
+        DistributionSettlement(
+            "event-5", 5, event_time(5), "dist-ex-1", D("2")
+        ),
+    ]
+
+    with pytest.raises(ValueError, match="after its ex-date"):
+        replay(events)
+
+
+def test_split_preserves_total_cost_basis_and_adjusts_average_basis() -> None:
+    state = replay([
+        funding(),
+        buy_order(quantity="5"),
+        buy_fill(quantity="5", price="100"),
+        OrderIntent(
+            "event-4", 4, event_time(4), "order-2", "SPY", Side.SELL, D("2")
+        ),
+        Fill(
+            "event-5", 5, event_time(5), "order-2", "SPY", Side.SELL, D("2"), D("105")
+        ),
+    ])
+
+    assert state.cost_basis["SPY"] == D("300")
+    split_state = apply_event(
+        state, Split("event-6", 6, event_time(6), "SPY", D("2"))
+    )
+
+    assert split_state.positions["SPY"] == D("6")
+    assert split_state.cost_basis["SPY"] == D("300")
+    assert split_state.cost_basis["SPY"] / split_state.positions["SPY"] == D("50")
+
+
+def test_payables_reduce_nav_and_settlement_does_not_change_nav() -> None:
+    accrued = replay([
+        funding(),
+        buy_order(quantity="2"),
+        buy_fill(quantity="2", price="100"),
+        ValuationMark("event-4", 4, event_time(4), "SPY", D("110")),
+        PayableAccrual("event-5", 5, event_time(5), "vendor-fee-1", D("15")),
+    ])
+
+    assert accrued.nav() == D("1105")
+
+    settled = apply_event(
+        accrued,
+        PayableSettlement("event-6", 6, event_time(6), "vendor-fee-1", D("15")),
+    )
+
+    assert settled.cash == accrued.cash - D("15")
+    assert settled.total_payables == D("0")
+    assert settled.nav() == accrued.nav()
+
+
+def test_partial_distribution_settlement_retains_remaining_receivable() -> None:
+    state = replay([
+        funding(),
+        buy_order(quantity="2"),
+        buy_fill(quantity="2", price="100"),
+        DistributionDeclaration(
+            "event-4", 4, event_time(4), "dist-ex-1", "SPY", D("1")
+        ),
+        DistributionSettlement(
+            "event-5", 5, event_time(5) + timedelta(days=30), "dist-ex-1", D("1")
+        ),
+    ])
+
+    assert state.total_receivables == D("1")
+    assert state.cash == D("801")
+
+
+def test_nav_requires_a_mark_for_every_held_position() -> None
     state = replay([funding(), buy_order(), buy_fill()])
     with pytest.raises(ValueError, match="Missing valuation marks"):
         state.nav()
