@@ -46,7 +46,7 @@ def normalize_yahoo_history(
 
     source = frame.copy()
     if isinstance(source.columns, pd.MultiIndex):
-        raise ValueError(
+        raise TypeError(
             f"Unexpected multi-level columns for single-ticker response: {ticker}"
         )
     source.index = _session_dates(pd.DatetimeIndex(source.index))
