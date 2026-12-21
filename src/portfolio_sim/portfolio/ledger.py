@@ -4,6 +4,7 @@ The ledger is deliberately independent of market-data providers and backtest
 scheduling. Events are immutable facts; the reducer derives portfolio state.
 All monetary amounts, prices, and quantities use Decimal.
 """
+
 from __future__ import annotations
 
 from copy import deepcopy
