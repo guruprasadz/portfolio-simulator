@@ -144,8 +144,8 @@ def test_nav_requires_a_mark_for_every_held_position() -> None:
 @pytest.mark.parametrize(
     "events, message",
     [
-        ([funding(), funding(sequence=1)], "strictly increasing"),
-        ([funding(), buy_order(), buy_fill(), buy_fill(sequence=4)], "Duplicate event_id"),
+        ([funding(), Funding("event-x", 1, event_time(1), D("100"))], "strictly increasing"),
+        ([funding(), buy_order(), buy_fill(), buy_fill()], "Duplicate event_id"),
     ],
 )
 def test_replay_rejects_invalid_event_order_or_duplicate_ids(events, message) -> None:
