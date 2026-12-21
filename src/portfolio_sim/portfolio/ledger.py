@@ -311,6 +311,8 @@ def apply_event(state: PortfolioState, event: LedgerEvent) -> PortfolioState:
             raise ValueError("Entitlement ID must not be empty")
         if event.entitlement_id in next_state.processed_entitlement_ids:
             raise ValueError("Distribution entitlement ID must be unique")
+        if not event.ticker or event.ticker != event.ticker.upper():
+            raise ValueError("Ticker must be a non-empty uppercase symbol")
         if next_state.positions.get(event.ticker, ZERO) <= ZERO:
             raise ValueError("Distribution entitlement requires a long position")
         next_state.receivables[event.entitlement_id] = event.amount
