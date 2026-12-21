@@ -139,6 +139,8 @@ def test_split_changes_quantity_without_changing_nav_at_adjusted_mark() -> None:
 
 
 
+# Corporate-action accounting regression coverage.
+
 def test_distribution_declaration_uses_shares_held_at_ex_date_boundary() -> None:
     events = [
         funding(),
