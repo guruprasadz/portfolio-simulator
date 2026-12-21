@@ -19,7 +19,7 @@ def expected_sessions(
         raise ValueError("end must be on or after start")
 
     try:
-        import exchange_calendars as exchange_calendars
+        import exchange_calendars
     except ImportError as exc:  # pragma: no cover - dependency is declared
         raise RuntimeError(
             "Install project dependencies to use exchange-calendar coverage"
