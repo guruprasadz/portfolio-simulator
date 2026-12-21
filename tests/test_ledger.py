@@ -19,7 +19,6 @@ from portfolio_sim.portfolio.ledger import (
     replay,
 )
 
-
 D = Decimal
 START = datetime(2024, 1, 2, 16, 0, tzinfo=UTC)
 
