@@ -117,3 +117,22 @@ def test_yahoo_provider_writes_raw_snapshot_without_network(
     assert (tmp_path / "SPY.csv").exists()
     parquet_files = list((tmp_path / "normalized").rglob("*.parquet"))
     assert len(parquet_files) == 3
+
+
+
+def test_audit_directory_preserves_local_dates_across_dst_offsets(tmp_path) -> None:
+    csv_path = tmp_path / "SPY.csv"
+    csv_path.write_text(
+        "Date,Open,High,Low,Close,Adj Close,Volume,Dividends,Stock Splits\\n"
+        "2020-03-06 00:00:00-05:00,100,102,99,101,100.5,1000,0,0\\n"
+        "2020-03-09 00:00:00-04:00,101,103,100,102,101.5,1200,0,0\\n",
+        encoding="utf-8",
+    )
+
+    from portfolio_sim.data.validation import audit_directory
+
+    report = audit_directory(tmp_path, calendar_name="XNYS")
+
+    assert report.loc[0, "first_date"] == "2020-03-06"
+    assert report.loc[0, "last_date"] == "2020-03-09"
+    assert report.loc[0, "missing_expected_sessions"] == 0
