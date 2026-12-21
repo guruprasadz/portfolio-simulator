@@ -7,7 +7,7 @@ import pandas as pd
 from portfolio_sim.backtest.engine import run_equal_weight
 from portfolio_sim.config import load_config
 from portfolio_sim.data.validation import audit_directory
-from portfolio_sim.data.yahoo import download_history
+from portfolio_sim.data.yahoo import download_history, load_history
 
 
 def main() -> None:
@@ -46,7 +46,7 @@ def main() -> None:
         frames = []
         for ticker in tickers:
             path = Path(config["data"]["raw_directory"]) / f"{ticker}.csv"
-            frame = pd.read_csv(path, index_col="Date", parse_dates=True)
+            frame = load_history(ticker, config["data"]["raw_directory"])
             frames.append(frame["Adj Close"].rename(ticker))
         prices = pd.concat(frames, axis=1).dropna().sort_index()
         result, metrics = run_equal_weight(
