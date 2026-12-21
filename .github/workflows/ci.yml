@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, "phase-*"]
+    branches:
+      - main
+      - "phase-0/**"
   pull_request:
     branches: [main]
 
