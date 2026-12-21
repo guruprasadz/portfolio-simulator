@@ -58,7 +58,7 @@ class RetrievalSnapshot:
         adapter_version: str,
         source_hashes: dict[str, str],
         warnings: tuple[str, ...] = (),
-    ) -> "RetrievalSnapshot":
+    ) -> RetrievalSnapshot:
         return cls(
             snapshot_id=str(uuid4()),
             provider=provider,
