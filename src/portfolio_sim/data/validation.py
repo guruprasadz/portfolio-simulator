@@ -13,6 +13,19 @@ from portfolio_sim.data.calendar import expected_sessions as calendar_sessions
 REQUIRED_COLUMNS = ["Open", "High", "Low", "Close", "Volume"]
 
 
+def _session_date_index(index: pd.Index) -> pd.DatetimeIndex:
+    """Normalize provider session labels without converting local dates to UTC."""
+    if isinstance(index, pd.DatetimeIndex):
+        values = index.tz_localize(None) if index.tz is not None else index
+        return pd.DatetimeIndex(values.normalize(), name="session_date")
+
+    # CSV exports can contain mixed UTC offsets across daylight-saving changes.
+    # Parse the date portion of the provider's local session label instead.
+    labels = pd.Index(index).astype(str).str.slice(0, 10)
+    dates = pd.to_datetime(labels, errors="raise")
+    return pd.DatetimeIndex(dates, name="session_date")
+
+
 def _canonical_column_map(frame: pd.DataFrame) -> dict[str, str]:
     return {
         str(column).strip().lower().replace("_", " "): str(column)
@@ -41,10 +54,7 @@ def audit_history(
         if column.lower() in columns
     ]
     numeric = frame[required_actual].apply(pd.to_numeric, errors="coerce")
-    index = pd.DatetimeIndex(frame.index)
-    session_index = (
-        index.tz_localize(None).normalize() if index.tz is not None else index.normalize()
-    )
+    session_index = _session_date_index(pd.Index(frame.index))
     ordered = session_index.is_monotonic_increasing
     duplicates = int(session_index.duplicated().sum())
 
@@ -160,7 +170,8 @@ def audit_directory(
     """Audit legacy per-ticker CSV files against an explicit exchange calendar."""
     rows = []
     for path in sorted(Path(data_dir).glob("*.csv")):
-        frame = pd.read_csv(path, index_col=0, parse_dates=True)
+        frame = pd.read_csv(path, index_col=0)
+        frame.index = _session_date_index(pd.Index(frame.index))
         rows.append(
             audit_history(
                 frame,
