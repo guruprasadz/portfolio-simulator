@@ -4,7 +4,9 @@ portfolio:
   tickers: [SPY, IWM, EFA, EEM, VNQ, AGG, IEF, TIP, GLD, DBC]
 
 data:
-  start: "2006-01-01"
+  # Conservative common research window; excludes the partial 2006 launch year
+  # from the initial multi-asset backtest universe.
+  start: "2007-01-01"
   end: null
   interval: "1d"
   provider: yahoo

@@ -33,14 +33,58 @@ The portfolio base currency is USD. The instruments are US-listed ETFs. Their un
 - [x] Deterministic validation for schema, duplicate sessions, ordering, OHLC relationships, price/volume validity, and corporate-action fields.
 - [x] Explicit exchange-calendar utility for US-listed ETF session coverage.
 - [x] Normalized bars, distributions, and splits persisted separately in Parquet.
-- [ ] Historical coverage audit executed and reviewed for all ten ETFs.
+- [x] Historical coverage audit executed and reviewed for all ten ETFs.
 - [x] Validation compares observed data against an explicitly selected exchange calendar.
 - [x] Coverage is evaluated only within each ticker's observed first-to-last session range.
 - [x] Field-level missing-value counts include adjusted close and volume.
 - [x] Tests use synthetic fixtures and do not require network access.
 - [x] No blanket forward-fill, interpolation, or synthetic pre-inception ETF history.
 - [x] No credentials, raw downloads, or generated reports committed to Git.
-- [ ] Documentation records measured Yahoo coverage gaps.
+- [x] Documentation records measured Yahoo coverage findings and limitations.
+
+## Coverage audit findings
+
+The local Yahoo Finance audit was generated on 2026-12-21. The report covered observations through 2026-12-18 for all ten tickers.
+
+| Ticker | Observations | First observed session | Last observed session | Missing expected sessions |
+|---|---:|---|---|---:|
+| SPY | 5,274 | 2006-01-03 | 2026-12-18 | 0 |
+| IWM | 5,274 | 2006-01-03 | 2026-12-18 | 0 |
+| EFA | 5,274 | 2006-01-03 | 2026-12-18 | 0 |
+| EEM | 5,274 | 2006-01-03 | 2026-12-18 | 0 |
+| VNQ | 5,274 | 2006-01-03 | 2026-12-18 | 0 |
+| AGG | 5,274 | 2006-01-03 | 2026-12-18 | 0 |
+| IEF | 5,274 | 2006-01-03 | 2026-12-18 | 0 |
+| TIP | 5,274 | 2006-01-03 | 2026-12-18 | 0 |
+| GLD | 5,274 | 2006-01-03 | 2026-12-18 | 0 |
+| DBC | 5,251 | 2006-02-06 | 2026-12-18 | 0 |
+
+The audit reported zero duplicate dates, unsorted observations, missing required values, missing adjusted-close values, missing volume values, invalid OHLC rows, non-positive prices, non-finite prices, and negative-volume rows for every ticker.
+
+The audit reported the following corporate-action event counts:
+
+| Ticker | Distribution events | Split events |
+|---|---:|---:|
+| SPY | 84 | 0 |
+| IWM | 84 | 0 |
+| EFA | 41 | 0 |
+| EEM | 44 | 1 |
+| VNQ | 83 | 0 |
+| AGG | 252 | 0 |
+| IEF | 252 | 0 |
+| TIP | 183 | 0 |
+| GLD | 0 | 0 |
+| DBC | 9 | 0 |
+
+These results establish structural and calendar coverage within each observed history. They do not prove price accuracy, completeness of corporate-action amounts, or point-in-time correctness. Corporate-action reconciliation and independent price validation remain research-quality follow-up work.
+
+## Initial common research window
+
+The audit shows that DBC is the latest-starting instrument in the initial universe, with its first observed session on 2006-02-06. To avoid relying on the partial 2006 launch year and to provide a clean, conservative common window, the project default research start is **2007-01-01**.
+
+This is a research-window choice, not a claim that all ETFs were launched in 2007. The configured start date must be applied consistently to downloads, validation, and backtests. No pre-inception proxy substitution is permitted.
+
+After changing the configured start date, rerun the download and audit locally so the persisted dataset and coverage report correspond to the new research window. The historical audit table above remains a record of the original 2006-start coverage run.
 
 ## Coverage audit requirements
 
@@ -72,7 +116,7 @@ Network retrieval is intentionally excluded from CI. CI uses deterministic synth
 
 ## Exit gate
 
-Phase 1 is complete only when the provider adapter, canonical data contracts, validation suite, normalized Parquet persistence, and reproducible coverage audit are implemented and reviewed. CI must pass on the supported Python versions. The actual ten-ETF audit must be executed and its results reviewed before an alternate data provider is proposed.
+Phase 1 is complete when the provider adapter, canonical data contracts, validation suite, normalized Parquet persistence, and reproducible coverage audit are implemented and reviewed. CI must pass on the supported Python versions. The actual ten-ETF audit has been executed and reviewed. Yahoo Finance is retained provisionally; no measured coverage gap currently justifies EODHD integration.
 
 ## Explicit non-goals
 
