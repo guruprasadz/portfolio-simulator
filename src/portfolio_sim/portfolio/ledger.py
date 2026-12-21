@@ -1,0 +1,284 @@
+"""Deterministic event ledger for portfolio state.
+
+The ledger is deliberately independent of market-data providers and backtest
+scheduling. Events are immutable facts; the reducer derives portfolio state.
+All monetary amounts, prices, and quantities use Decimal.
+"""
+from __future__ import annotations
+
+from copy import deepcopy
+from dataclasses import dataclass, field
+from datetime import datetime
+from decimal import Decimal
+from enum import StrEnum
+
+
+ZERO = Decimal("0")
+
+
+class Side(StrEnum):
+    """Direction of an order."""
+
+    BUY = "BUY"
+    SELL = "SELL"
+
+
+@dataclass(frozen=True, slots=True)
+class LedgerEvent:
+    """Common identity and ordering metadata for every ledger event."""
+
+    event_id: str
+    sequence: int
+    timestamp: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class Funding(LedgerEvent):
+    """Capital deposited into the simulated portfolio."""
+
+    amount: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class OrderIntent(LedgerEvent):
+    """An instruction to acquire or dispose of a quantity of an instrument."""
+
+    order_id: str
+    ticker: str
+    side: Side
+    quantity: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class Fill(LedgerEvent):
+    """An executed quantity at an explicit execution price."""
+
+    order_id: str
+    ticker: str
+    side: Side
+    quantity: Decimal
+    price: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class Fee(LedgerEvent):
+    """A cash expense associated with trading or portfolio operation."""
+
+    amount: Decimal
+    description: str = "transaction_cost"
+
+
+@dataclass(frozen=True, slots=True)
+class DistributionEntitlement(LedgerEvent):
+    """A distribution receivable recognized for an entitled position."""
+
+    entitlement_id: str
+    ticker: str
+    amount: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class DistributionSettlement(LedgerEvent):
+    """Cash settlement of an existing distribution receivable."""
+
+    entitlement_id: str
+    amount: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class Split(LedgerEvent):
+    """A split ratio, expressed as new shares per old share."""
+
+    ticker: str
+    ratio: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class ValuationMark(LedgerEvent):
+    """A valuation price for an instrument at a particular timestamp."""
+
+    ticker: str
+    price: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class OrderState:
+    """Cumulative execution state for an order intent."""
+
+    ticker: str
+    side: Side
+    requested_quantity: Decimal
+    filled_quantity: Decimal = ZERO
+
+
+@dataclass
+class PortfolioState:
+    """State reconstructed from the ordered event stream."""
+
+    cash: Decimal = ZERO
+    positions: dict[str, Decimal] = field(default_factory=dict)
+    orders: dict[str, OrderState] = field(default_factory=dict)
+    receivables: dict[str, Decimal] = field(default_factory=dict)
+    marks: dict[str, Decimal] = field(default_factory=dict)
+    processed_event_ids: set[str] = field(default_factory=set)
+    last_sequence: int = 0
+
+    @property
+    def total_receivables(self) -> Decimal:
+        """Return all unsettled distribution receivables."""
+
+        return sum(self.receivables.values(), start=ZERO)
+
+    def nav(self) -> Decimal:
+        """Calculate NAV; fail if any held position lacks a valuation mark."""
+
+        missing = sorted(
+            ticker
+            for ticker, quantity in self.positions.items()
+            if quantity != ZERO and ticker not in self.marks
+        )
+        if missing:
+            raise ValueError(f"Missing valuation marks for held positions: {missing}")
+        market_value = sum(
+            (
+                quantity * self.marks[ticker]
+                for ticker, quantity in self.positions.items()
+            ),
+            start=ZERO,
+        )
+        return self.cash + market_value + self.total_receivables
+
+
+def _require_positive(value: Decimal, field_name: str) -> None:
+    if not isinstance(value, Decimal) or not value.is_finite() or value <= ZERO:
+        raise ValueError(f"{field_name} must be a finite positive Decimal")
+
+
+def _validate_event(event: LedgerEvent, state: PortfolioState) -> None:
+    if not event.event_id.strip():
+        raise ValueError("event_id must not be empty")
+    if event.event_id in state.processed_event_ids:
+        raise ValueError(f"Duplicate event_id: {event.event_id}")
+    if event.sequence <= state.last_sequence:
+        raise ValueError("Event sequence must be strictly increasing")
+    if event.timestamp.tzinfo is None or event.timestamp.utcoffset() is None:
+        raise ValueError("Event timestamp must be timezone-aware")
+
+
+def apply_event(state: PortfolioState, event: LedgerEvent) -> PortfolioState:
+    """Return a new state after applying one valid event.
+
+    The input state is not mutated. Invalid events raise ValueError and leave
+    the caller's state unchanged.
+    """
+
+    _validate_event(event, state)
+    next_state = deepcopy(state)
+
+    if isinstance(event, Funding):
+        _require_positive(event.amount, "Funding amount")
+        next_state.cash += event.amount
+
+    elif isinstance(event, OrderIntent):
+        _require_positive(event.quantity, "Order quantity")
+        if not event.order_id.strip() or event.order_id in next_state.orders:
+            raise ValueError("Order ID must be non-empty and unique")
+        if not event.ticker or event.ticker != event.ticker.upper():
+            raise ValueError("Ticker must be a non-empty uppercase symbol")
+        if not isinstance(event.side, Side):
+            raise ValueError("Order side must be a Side value")
+        next_state.orders[event.order_id] = OrderState(
+            ticker=event.ticker,
+            side=event.side,
+            requested_quantity=event.quantity,
+        )
+
+    elif isinstance(event, Fill):
+        _require_positive(event.quantity, "Fill quantity")
+        _require_positive(event.price, "Fill price")
+        order = next_state.orders.get(event.order_id)
+        if order is None:
+            raise ValueError(f"Fill references unknown order: {event.order_id}")
+        if event.ticker != order.ticker or event.side != order.side:
+            raise ValueError("Fill instrument and side must match its order")
+        if order.filled_quantity + event.quantity > order.requested_quantity:
+            raise ValueError("Fill quantity exceeds the order's remaining quantity")
+        signed_quantity = event.quantity if event.side is Side.BUY else -event.quantity
+        new_quantity = next_state.positions.get(event.ticker, ZERO) + signed_quantity
+        if new_quantity < ZERO:
+            raise ValueError("Fill would create a short position")
+        notional = event.quantity * event.price
+        new_cash = (
+            next_state.cash - notional
+            if event.side is Side.BUY
+            else next_state.cash + notional
+        )
+        if new_cash < ZERO:
+            raise ValueError("Fill would create a negative cash balance")
+        next_state.cash = new_cash
+        next_state.positions[event.ticker] = new_quantity
+        next_state.orders[event.order_id] = OrderState(
+            ticker=order.ticker,
+            side=order.side,
+            requested_quantity=order.requested_quantity,
+            filled_quantity=order.filled_quantity + event.quantity,
+        )
+
+    elif isinstance(event, Fee):
+        _require_positive(event.amount, "Fee amount")
+        if next_state.cash < event.amount:
+            raise ValueError("Fee would create a negative cash balance")
+        next_state.cash -= event.amount
+
+    elif isinstance(event, DistributionEntitlement):
+        _require_positive(event.amount, "Distribution amount")
+        if not event.entitlement_id.strip():
+            raise ValueError("Entitlement ID must not be empty")
+        if event.entitlement_id in next_state.receivables:
+            raise ValueError("Distribution entitlement ID must be unique")
+        if next_state.positions.get(event.ticker, ZERO) <= ZERO:
+            raise ValueError("Distribution entitlement requires a long position")
+        next_state.receivables[event.entitlement_id] = event.amount
+
+    elif isinstance(event, DistributionSettlement):
+        _require_positive(event.amount, "Settlement amount")
+        outstanding = next_state.receivables.get(event.entitlement_id)
+        if outstanding is None:
+            raise ValueError("Settlement references an unknown entitlement")
+        if event.amount > outstanding:
+            raise ValueError("Settlement exceeds the outstanding receivable")
+        remaining = outstanding - event.amount
+        if remaining == ZERO:
+            del next_state.receivables[event.entitlement_id]
+        else:
+            next_state.receivables[event.entitlement_id] = remaining
+        next_state.cash += event.amount
+
+    elif isinstance(event, Split):
+        _require_positive(event.ratio, "Split ratio")
+        quantity = next_state.positions.get(event.ticker, ZERO)
+        if quantity <= ZERO:
+            raise ValueError("Split requires an existing long position")
+        next_state.positions[event.ticker] = quantity * event.ratio
+
+    elif isinstance(event, ValuationMark):
+        _require_positive(event.price, "Valuation price")
+        if not event.ticker:
+            raise ValueError("Ticker must not be empty")
+        next_state.marks[event.ticker] = event.price
+
+    else:
+        raise TypeError(f"Unsupported ledger event type: {type(event).__name__}")
+
+    next_state.processed_event_ids.add(event.event_id)
+    next_state.last_sequence = event.sequence
+    return next_state
+
+
+def replay(events: list[LedgerEvent] | tuple[LedgerEvent, ...]) -> PortfolioState:
+    """Reconstruct portfolio state by applying events in supplied order."""
+
+    state = PortfolioState()
+    for event in events:
+        state = apply_event(state, event)
+    return state
