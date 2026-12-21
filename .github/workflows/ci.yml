@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - "phase-0/**"
+      - "phase-1/**"
   pull_request:
     branches: [main]
 
