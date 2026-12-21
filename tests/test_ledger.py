@@ -279,7 +279,7 @@ def test_nav_snapshot_is_recorded_after_all_holdings_are_marked() -> None:
             "event-4", 4, event_time(4), "order-2", "AGG", Side.BUY, D("1")
         ),
         Fill(
-            "event-5", 5, event_time(5), "order-2", "AGG", Side.BUY, D("100")
+            "event-5", 5, event_time(5), "order-2", "AGG", Side.BUY, D("1"), D("100")
         ),
         ValuationMark("event-6", 6, timestamp, "SPY", D("101")),
         ValuationMark("event-7", 7, timestamp, "AGG", D("99")),
