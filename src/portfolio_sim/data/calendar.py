@@ -15,7 +15,9 @@ def expected_sessions(
     calendar_name: str = "XNYS",
 ) -> pd.DatetimeIndex:
     """Return exchange sessions as timezone-naive normalized session dates."""
-    if pd.Timestamp(end) < pd.Timestamp(start):
+    start_date = pd.Timestamp(start).normalize()
+    end_date = pd.Timestamp(end).normalize()
+    if end_date < start_date:
         raise ValueError("end must be on or after start")
 
     try:
@@ -25,11 +27,15 @@ def expected_sessions(
             "Install project dependencies to use exchange-calendar coverage"
         ) from exc
 
-    calendar = exchange_calendars.get_calendar(calendar_name)
-    sessions = calendar.sessions_in_range(
-        pd.Timestamp(start).normalize(),
-        pd.Timestamp(end).normalize(),
+    # Calendar instances have finite default bounds. Construct the instance
+    # for the requested range so older ETF histories are not rejected merely
+    # because they predate the library's default calendar start date.
+    calendar = exchange_calendars.get_calendar(
+        calendar_name,
+        start=start_date,
+        end=end_date,
     )
+    sessions = calendar.sessions_in_range(start_date, end_date)
     if sessions.tz is not None:
         sessions = sessions.tz_localize(None)
     return pd.DatetimeIndex(sessions.normalize(), name="session_date")
