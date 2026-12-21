@@ -229,9 +229,10 @@ def load_history(ticker: str, data_dir: str | Path = "data/raw") -> pd.DataFrame
     path = Path(data_dir) / f"{ticker.upper()}.csv"
     if not path.exists():
         raise FileNotFoundError(path)
-    frame = pd.read_csv(path, index_col="Date", parse_dates=True)
-    index = pd.DatetimeIndex(frame.index)
-    frame.index = (
-        index.tz_localize(None).normalize() if index.tz is not None else index.normalize()
-    )
+    frame = pd.read_csv(path, index_col="Date")
+    # Yahoo CSV timestamps are exchange-local session labels. Extract the date
+    # before any UTC conversion so daylight-saving offsets cannot shift a day.
+    session_labels = pd.Index(frame.index).astype(str).str.slice(0, 10)
+    frame.index = pd.DatetimeIndex(pd.to_datetime(session_labels, errors="raise"))
+    frame.index.name = "session_date"
     return frame.sort_index()
