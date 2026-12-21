@@ -137,8 +137,6 @@ def test_split_changes_quantity_without_changing_nav_at_adjusted_mark() -> None:
     assert after.nav() == D("1000")
 
 
-
-
 # Corporate-action accounting regression coverage.
 
 def test_distribution_declaration_uses_shares_held_at_ex_date_boundary() -> None:
@@ -250,7 +248,7 @@ def test_partial_distribution_settlement_retains_remaining_receivable() -> None:
     assert state.cash == D("801")
 
 
-def test_nav_requires_a_mark_for_every_held_position() -> None
+def test_nav_requires_a_mark_for_every_held_position():
     state = replay([funding(), buy_order(), buy_fill()])
     with pytest.raises(ValueError, match="Missing valuation marks"):
         state.nav()
