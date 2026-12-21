@@ -3,7 +3,7 @@ from datetime import date
 import pandas as pd
 
 from portfolio_sim.data.calendar import expected_sessions
-from portfolio_sim.data.schemas import RetrievalRequest, RetrievalSnapshot, MarketDataBundle
+from portfolio_sim.data.schemas import MarketDataBundle, RetrievalRequest, RetrievalSnapshot
 from portfolio_sim.data.storage import persist_bundle
 
 
