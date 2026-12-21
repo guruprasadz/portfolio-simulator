@@ -143,6 +143,7 @@ class PortfolioState:
             (
                 quantity * self.marks[ticker]
                 for ticker, quantity in self.positions.items()
+                if quantity != ZERO
             ),
             start=ZERO,
         )
