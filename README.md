@@ -4,14 +4,18 @@ A research-only, reproducible portfolio simulation engine for a **$10,000,000 US
 
 ## Project status
 
-The repository is in its engineering-foundation milestone. Existing backtest output is provisional and must not be used to draw investment conclusions until the data and accounting milestones are complete.
+The engineering foundation is complete. Phase 1 market-data infrastructure is in progress. The provider interface, Yahoo adapter, normalized daily observations, corporate-action event mapping, and deterministic validation are being implemented and reviewed.
+
+No full historical coverage audit has yet been run for the ten ETFs. Existing backtest output is provisional and must not be used to draw investment conclusions until the data and accounting milestones are complete.
 
 See:
 - [System architecture](docs/architecture/system-overview.md)
 - [Market-data flow](docs/architecture/data-flow.md)
+- [Canonical market-data contract](docs/architecture/market-data-contract.md)
 - [Accounting specification](docs/architecture/accounting-model.md)
 - [Execution specification](docs/architecture/execution-model.md)
 - [Phase 0 acceptance criteria](docs/phases/phase-0-acceptance.md)
+- [Phase 1 acceptance criteria](docs/phases/phase-1-acceptance.md)
 
 ## Initial universe
 
@@ -31,6 +35,7 @@ See:
 ## MVP capabilities under development
 
 - Yahoo Finance daily history ingestion, including OHLCV, adjusted close, dividends and splits.
+- Provider-independent market-data contract and retrieval provenance.
 - Coverage and data-quality audit.
 - Buy-and-hold and equal-weight portfolios.
 - Twice-monthly scheduled rebalancing.
