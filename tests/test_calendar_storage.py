@@ -15,6 +15,18 @@ def test_xnys_calendar_excludes_weekends_and_market_holidays() -> None:
     ]
 
 
+def test_xnys_calendar_supports_historical_dates_before_default_range() -> None:
+    sessions = expected_sessions("2006-01-03", "2006-01-10", "XNYS")
+    assert sessions.tolist() == [
+        pd.Timestamp("2006-01-03"),
+        pd.Timestamp("2006-01-04"),
+        pd.Timestamp("2006-01-05"),
+        pd.Timestamp("2006-01-06"),
+        pd.Timestamp("2006-01-09"),
+        pd.Timestamp("2006-01-10"),
+    ]
+
+
 def test_parquet_persistence_round_trips_each_dataset(tmp_path) -> None:
     request = RetrievalRequest(tickers=("SPY",), start=date(2020, 1, 1))
     snapshot = RetrievalSnapshot.create(
