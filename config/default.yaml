@@ -9,6 +9,8 @@ data:
   interval: "1d"
   provider: yahoo
   raw_directory: data/raw
+  normalized_directory: data/normalized
+  calendar: XNYS
 
 backtest:
   strategy: equal_weight
