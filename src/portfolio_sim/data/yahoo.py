@@ -135,6 +135,8 @@ class YahooFinanceProvider:
     ) -> dict[str, MarketDataBundle]:
         request = RetrievalRequest(tickers=tickers, start=start, end=end)
         self.raw_directory.mkdir(parents=True, exist_ok=True)
+        snapshot_directory = self.raw_directory / "snapshots"
+        snapshot_directory.mkdir(parents=True, exist_ok=True)
         downloaded: dict[str, pd.DataFrame] = {}
         hashes: dict[str, str] = {}
 
@@ -142,12 +144,15 @@ class YahooFinanceProvider:
             frame = _download_one(ticker, request.start, request.end)
             if frame.empty:
                 raise RuntimeError(f"No Yahoo Finance history returned for {ticker}")
-            raw_path = self.raw_directory / (
+            raw_path = snapshot_directory / (
                 f"{ticker}_{pd.Timestamp.now(tz='UTC'):%Y%m%dT%H%M%S%fZ}.csv"
             )
             frame.to_csv(raw_path, index=True)
             hashes[ticker] = hashlib.sha256(raw_path.read_bytes()).hexdigest()
             downloaded[ticker] = frame
+            # Keep the existing CLI's latest-file convention during migration.
+            frame.index.name = "Date"
+            frame.to_csv(self.raw_directory / f"{ticker}.csv", index=True)
 
         snapshot = RetrievalSnapshot.create(
             request=request,
@@ -155,12 +160,6 @@ class YahooFinanceProvider:
             adapter_version=ADAPTER_VERSION,
             source_hashes=hashes,
         )
-        metadata_path = self.raw_directory / f"snapshot_{snapshot.snapshot_id}.json"
-        metadata_path.write_text(
-            json.dumps(snapshot.to_dict(), indent=2, sort_keys=True),
-            encoding="utf-8",
-        )
-
         bundles: dict[str, MarketDataBundle] = {}
         for ticker, frame in downloaded.items():
             bars, distributions, splits = normalize_yahoo_history(
@@ -172,6 +171,12 @@ class YahooFinanceProvider:
                 splits=splits,
                 snapshot=snapshot,
             )
+
+        metadata_path = snapshot_directory / f"snapshot_{snapshot.snapshot_id}.json"
+        metadata_path.write_text(
+            json.dumps(snapshot.to_dict(), indent=2, sort_keys=True),
+            encoding="utf-8",
+        )
         return bundles
 
 
