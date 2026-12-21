@@ -4,7 +4,7 @@ A research-only, reproducible portfolio simulation engine for a **$10,000,000 US
 
 ## Project status
 
-The engineering foundation is complete. Phase 1 market-data infrastructure is in progress. The provider interface, Yahoo adapter, normalized daily observations, corporate-action event mapping, and deterministic validation are being implemented and reviewed.
+The engineering foundation and the first market-data implementation slice are merged. Phase 1 is continuing with exchange-calendar-aware coverage validation, normalized Parquet persistence, and the historical Yahoo coverage audit.
 
 No full historical coverage audit has yet been run for the ten ETFs. Existing backtest output is provisional and must not be used to draw investment conclusions until the data and accounting milestones are complete.
 
@@ -16,6 +16,7 @@ See:
 - [Execution specification](docs/architecture/execution-model.md)
 - [Phase 0 acceptance criteria](docs/phases/phase-0-acceptance.md)
 - [Phase 1 acceptance criteria](docs/phases/phase-1-acceptance.md)
+- [ADR-006: calendar and Parquet storage](docs/decisions/ADR-006-calendar-and-parquet-storage.md)
 
 ## Initial universe
 
@@ -36,7 +37,8 @@ See:
 
 - Yahoo Finance daily history ingestion, including OHLCV, adjusted close, dividends and splits.
 - Provider-independent market-data contract and retrieval provenance.
-- Coverage and data-quality audit.
+- Exchange-calendar-aware coverage and data-quality audit.
+- Immutable normalized Parquet snapshots.
 - Buy-and-hold and equal-weight portfolios.
 - Twice-monthly scheduled rebalancing.
 - Portfolio accounting and configurable transaction costs.
@@ -57,7 +59,7 @@ portfolio-sim backtest --strategy equal_weight
 pytest
 ```
 
-Edit `config/default.yaml` to change capital, tickers, data range, rebalance dates and transaction costs.
+Edit `config/default.yaml` to change capital, tickers, data range, storage paths, calendar, rebalance dates and transaction costs.
 
 ## Data and research caveats
 
