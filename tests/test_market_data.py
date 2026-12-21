@@ -73,6 +73,9 @@ def test_yahoo_normalization_rejects_duplicate_session_dates() -> None:
 
 def test_audit_reports_invalid_ohlc_and_expected_session_gap() -> None:
     frame = yahoo_fixture().copy()
+    frame.index = pd.DatetimeIndex(
+        ["2020-01-02", "2020-01-06"], tz="America/New_York"
+    )
     frame.loc[frame.index[0], "High"] = 98.0
     expected = pd.date_range("2020-01-02", "2020-01-06", freq="B")
 
@@ -80,7 +83,7 @@ def test_audit_reports_invalid_ohlc_and_expected_session_gap() -> None:
 
     assert result["invalid_ohlc_rows"] == 1
     assert result["missing_expected_sessions"] == 1
-    assert result["missing_expected_session_dates"] == "2020-01-06"
+    assert result["missing_expected_session_dates"] == "2020-01-03"
     assert result["dividend_events"] == 1
     assert result["split_events"] == 1
 
