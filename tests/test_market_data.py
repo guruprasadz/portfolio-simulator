@@ -111,5 +111,6 @@ def test_yahoo_provider_writes_raw_snapshot_without_network(
     assert bundle.snapshot.provider == "yahoo"
     assert bundle.snapshot.status == "success"
     assert len(bundle.snapshot.source_hashes["SPY"]) == 64
-    assert len(list(tmp_path.glob("SPY_*.csv"))) == 1
-    assert len(list(tmp_path.glob("snapshot_*.json"))) == 1
+    assert len(list((tmp_path / "snapshots").glob("SPY_*.csv"))) == 1
+    assert len(list((tmp_path / "snapshots").glob("snapshot_*.json"))) == 1
+    assert (tmp_path / "SPY.csv").exists()
