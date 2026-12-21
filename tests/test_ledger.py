@@ -248,6 +248,46 @@ def test_partial_distribution_settlement_retains_remaining_receivable() -> None:
     assert state.cash == D("801")
 
 
+
+
+def test_combined_split_and_distribution_preserve_accounting_invariants() -> None:
+    state = replay([
+        funding(),
+        buy_order(quantity="2"),
+        buy_fill(quantity="2", price="100"),
+        Split("event-4", 4, event_time(4), "SPY", D("2")),
+        DistributionDeclaration(
+            "event-5", 5, event_time(5), "dist-ex-1", "SPY", D("0.50")
+        ),
+        ValuationMark("event-6", 6, event_time(6), "SPY", D("50")),
+    ])
+
+    assert state.positions["SPY"] == D("4")
+    assert state.average_cost("SPY") == D("50")
+    assert state.total_receivables == D("2")
+    assert state.nav() == D("1002")
+    assert state.nav_by_timestamp[event_time(6)] == D("1002")
+
+
+def test_nav_snapshot_is_recorded_after_all_holdings_are_marked() -> None:
+    timestamp = event_time(8)
+    state = replay([
+        funding(),
+        buy_order(quantity="2"),
+        buy_fill(quantity="2", price="100"),
+        OrderIntent(
+            "event-4", 4, event_time(4), "order-2", "AGG", Side.BUY, D("1")
+        ),
+        Fill(
+            "event-5", 5, event_time(5), "order-2", "AGG", Side.BUY, D("100")
+        ),
+        ValuationMark("event-6", 6, timestamp, "SPY", D("101")),
+        ValuationMark("event-7", 7, timestamp, "AGG", D("99")),
+    ])
+
+    assert state.nav_by_timestamp == {timestamp: D("1001")}
+
+
 def test_nav_requires_a_mark_for_every_held_position():
     state = replay([funding(), buy_order(), buy_fill()])
     with pytest.raises(ValueError, match="Missing valuation marks"):
