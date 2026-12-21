@@ -22,15 +22,26 @@ def main() -> None:
 
     if args.command == "download":
         download_history(
-            tickers, config["data"]["start"], config["data"]["end"],
+            tickers,
+            config["data"]["start"],
+            config["data"]["end"],
             config["data"]["raw_directory"],
+            config["data"].get("normalized_directory"),
         )
         print(f"Downloaded {len(tickers)} ticker histories.")
+        print(
+            "Normalized Parquet snapshots written to "
+            f"{config['data'].get('normalized_directory', 'data/normalized')}."
+        )
     elif args.command == "audit":
-        report = audit_directory(config["data"]["raw_directory"])
+        report = audit_directory(
+            config["data"]["raw_directory"],
+            config["data"].get("calendar", "XNYS"),
+        )
         Path("reports").mkdir(exist_ok=True)
         report.to_csv("reports/yahoo_coverage_report.csv", index=False)
         print(report.to_string(index=False))
+        print("Saved reports/yahoo_coverage_report.csv")
     elif args.command == "backtest":
         frames = []
         for ticker in tickers:
