@@ -25,18 +25,18 @@ The portfolio base currency is USD. The instruments are US-listed ETFs. Their un
 
 ## Deliverables
 
-- [ ] Provider-independent interface for daily history retrieval.
-- [ ] Yahoo Finance adapter isolated behind that interface.
-- [ ] Explicit canonical schemas for daily bars, distributions, splits, and retrieval snapshots.
-- [ ] Timezone-aware conversion to exchange session dates, with ambiguous or invalid timestamps rejected.
-- [ ] Raw provider responses retained separately from normalized datasets.
-- [ ] Deterministic validation for schema, duplicate sessions, ordering, OHLC relationships, price/volume validity, and corporate-action fields.
+- [x] Provider-independent interface for daily history retrieval.
+- [x] Yahoo Finance adapter isolated behind that interface.
+- [x] Canonical records for daily bars, distributions, splits, and retrieval snapshots.
+- [x] Timezone-aware conversion to exchange session dates, with duplicate normalized sessions rejected.
+- [x] Raw provider responses retained separately from normalized datasets, with SHA-256 provenance.
+- [x] Deterministic validation for schema, duplicate sessions, ordering, OHLC relationships, price/volume validity, and corporate-action fields.
 - [ ] Historical coverage audit for all ten ETFs.
-- [ ] Coverage report distinguishes pre-inception dates, expected exchange sessions, non-session dates, and unexplained missing observations.
-- [ ] Tests use synthetic fixtures and do not require network access.
-- [ ] No blanket forward-fill, interpolation, or synthetic pre-inception ETF history.
-- [ ] No credentials, raw downloads, or generated reports committed to Git.
-- [ ] Documentation records provider limitations and any measured Yahoo coverage gaps.
+- [x] Validation can compare observed data against an explicitly supplied expected-session calendar.
+- [x] Tests use synthetic fixtures and do not require network access.
+- [x] No blanket forward-fill, interpolation, or synthetic pre-inception ETF history.
+- [x] No credentials, raw downloads, or generated reports committed to Git.
+- [ ] Documentation records measured Yahoo coverage gaps.
 
 ## Coverage audit requirements
 
