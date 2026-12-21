@@ -2,6 +2,13 @@
 
 A research-only, reproducible portfolio simulation engine for a **$10,000,000 USD** multi-asset ETF portfolio.
 
+## Python compatibility
+
+Python 3.12 is the project's baseline and the only required CI runtime. Python
+3.13 is also within the declared supported version range, but it is not a
+separate required CI gate. Dependency compatibility should be checked when
+upgrading the environment.
+
 ## Project status
 
 The engineering foundation and the first market-data implementation slice are merged. Phase 1 is continuing with exchange-calendar-aware coverage validation, normalized Parquet persistence, and the historical Yahoo coverage audit.
