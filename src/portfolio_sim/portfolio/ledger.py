@@ -13,7 +13,7 @@ from decimal import Decimal
 from enum import StrEnum
 
 
-ZERO = Decimal("0")
+ZERO = Decimal(0)
 
 
 class Side(StrEnum):
@@ -187,7 +187,7 @@ def apply_event(state: PortfolioState, event: LedgerEvent) -> PortfolioState:
         if not event.ticker or event.ticker != event.ticker.upper():
             raise ValueError("Ticker must be a non-empty uppercase symbol")
         if not isinstance(event.side, Side):
-            raise ValueError("Order side must be a Side value")
+            raise TypeError("Order side must be a Side value")
         next_state.orders[event.order_id] = OrderState(
             ticker=event.ticker,
             side=event.side,
