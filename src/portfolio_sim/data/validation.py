@@ -1,11 +1,14 @@
 """Deterministic market-data validation and coverage reporting."""
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from portfolio_sim.data.calendar import expected_sessions as calendar_sessions
 
 REQUIRED_COLUMNS = ["Open", "High", "Low", "Close", "Volume"]
 
@@ -21,11 +24,12 @@ def audit_history(
     frame: pd.DataFrame,
     ticker: str,
     expected_sessions: Iterable[pd.Timestamp] | None = None,
+    calendar_name: str | None = None,
 ) -> dict[str, object]:
     """Summarize schema, price, corporate-action, and optional calendar gaps.
 
-    expected_sessions must come from an explicitly selected exchange calendar.
-    This function does not infer a calendar or classify unknown gaps.
+    Calendar coverage is evaluated only between the first and last observed
+    sessions. Dates before the instrument's first observation are not gaps.
     """
     columns = _canonical_column_map(frame)
     missing_columns = [
@@ -51,13 +55,13 @@ def audit_history(
         low_values = pd.to_numeric(frame[columns["low"]], errors="coerce")
         close_values = pd.to_numeric(frame[columns["close"]], errors="coerce")
         invalid_ohlc = (
-            (high_values < pd.concat(
-                [open_values, close_values, low_values], axis=1
-            ).max(axis=1))
-            | (low_values > pd.concat(
-                [open_values, close_values, high_values], axis=1
-            ).min(axis=1))
-        ).fillna(False)
+            high_values
+            < pd.concat([open_values, close_values, low_values], axis=1).max(axis=1)
+        ) | (
+            low_values
+            > pd.concat([open_values, close_values, high_values], axis=1).min(axis=1)
+        )
+        invalid_ohlc = invalid_ohlc.fillna(False)
 
     price_columns = [
         columns[name]
@@ -74,10 +78,12 @@ def audit_history(
     )
 
     volume_column = columns.get("volume")
-    negative_volume = (
-        int((pd.to_numeric(frame[volume_column], errors="coerce") < 0).sum())
-        if volume_column else 0
+    volume_values = (
+        pd.to_numeric(frame[volume_column], errors="coerce")
+        if volume_column else pd.Series(dtype=float)
     )
+    negative_volume = int((volume_values < 0).sum())
+    missing_volume = int(volume_values.isna().sum())
 
     dividends_column = columns.get("dividends")
     splits_column = columns.get("stock splits")
@@ -91,6 +97,11 @@ def audit_history(
     )
 
     missing_expected: list[str] = []
+    sessions_checked = 0
+    if expected_sessions is None and calendar_name and len(session_index):
+        expected_sessions = calendar_sessions(
+            session_index.min(), session_index.max(), calendar_name
+        )
     if expected_sessions is not None and len(session_index):
         expected = pd.DatetimeIndex(expected_sessions)
         expected = (
@@ -100,10 +111,22 @@ def audit_history(
         expected = expected[
             (expected >= session_index.min()) & (expected <= session_index.max())
         ]
+        sessions_checked = len(expected)
         missing_expected = [
             value.date().isoformat()
             for value in expected.difference(session_index).sort_values()
         ]
+
+    missing_by_field = {
+        str(column): int(frame[column].isna().sum())
+        for column in frame.columns
+        if frame[column].isna().any()
+    }
+    adjusted_close_column = columns.get("adj close")
+    missing_adjusted_close = (
+        int(frame[adjusted_close_column].isna().sum())
+        if adjusted_close_column else len(frame)
+    )
 
     return {
         "ticker": ticker.upper(),
@@ -114,21 +137,35 @@ def audit_history(
         "dates_sorted": bool(ordered),
         "missing_required_columns": ",".join(missing_columns),
         "missing_values_required_fields": int(numeric.isna().sum().sum()),
+        "missing_values_adj_close": missing_adjusted_close,
+        "missing_values_volume": missing_volume,
+        "missing_values_by_field": json.dumps(missing_by_field, sort_keys=True),
         "invalid_ohlc_rows": int(invalid_ohlc.sum()),
         "non_positive_prices": non_positive_prices,
         "non_finite_prices": non_finite_prices,
         "negative_volume_rows": negative_volume,
         "dividend_events": int((dividends != 0).sum()),
         "split_events": int((splits != 0).sum()),
+        "calendar_name": calendar_name or ("provided_sessions" if expected_sessions is not None else ""),
+        "calendar_sessions_checked": sessions_checked,
         "missing_expected_sessions": len(missing_expected),
         "missing_expected_session_dates": ",".join(missing_expected),
     }
 
 
-def audit_directory(data_dir: str | Path = "data/raw") -> pd.DataFrame:
-    """Audit legacy per-ticker CSV files in a directory."""
+def audit_directory(
+    data_dir: str | Path = "data/raw",
+    calendar_name: str = "XNYS",
+) -> pd.DataFrame:
+    """Audit legacy per-ticker CSV files against an explicit exchange calendar."""
     rows = []
     for path in sorted(Path(data_dir).glob("*.csv")):
         frame = pd.read_csv(path, index_col=0, parse_dates=True)
-        rows.append(audit_history(frame, path.stem))
+        rows.append(
+            audit_history(
+                frame,
+                path.stem,
+                calendar_name=calendar_name,
+            )
+        )
     return pd.DataFrame(rows)
