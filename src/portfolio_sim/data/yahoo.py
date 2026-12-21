@@ -66,9 +66,18 @@ def normalize_yahoo_history(
     bars["session_date"] = source.index
     for column in ["Open", "High", "Low", "Close", "Adj Close", "Volume"]:
         normalized_name = column.lower().replace(" ", "_")
-        bars[normalized_name] = source[column] if column in source.columns else pd.NA
+        if column in source.columns:
+            bars[normalized_name] = source[column]
+        elif column == "Adj Close":
+            bars[normalized_name] = pd.Series(
+                float("nan"), index=source.index, dtype="float64"
+            )
+        else:
+            bars[normalized_name] = source[column]
     bars["currency"] = "USD"
-    bars["exchange"] = pd.NA
+    bars["exchange"] = pd.Series(
+        [None] * len(source), index=source.index, dtype="string"
+    )
     bars["provider"] = PROVIDER_NAME
     bars["snapshot_id"] = snapshot_id
     bars = bars.reset_index(drop=True)
