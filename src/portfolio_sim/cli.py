@@ -45,7 +45,6 @@ def main() -> None:
     elif args.command == "backtest":
         frames = []
         for ticker in tickers:
-            path = Path(config["data"]["raw_directory"]) / f"{ticker}.csv"
             frame = load_history(ticker, config["data"]["raw_directory"])
             frames.append(frame["Adj Close"].rename(ticker))
         prices = pd.concat(frames, axis=1).dropna().sort_index()
