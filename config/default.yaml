@@ -1,0 +1,17 @@
+portfolio:
+  initial_capital: 10000000
+  base_currency: USD
+  tickers: [SPY, IWM, EFA, EEM, VNQ, AGG, IEF, TIP, GLD, DBC]
+
+data:
+  start: "2006-01-01"
+  end: null
+  interval: "1d"
+  provider: yahoo
+  raw_directory: data/raw
+
+backtest:
+  strategy: equal_weight
+  rebalance: twice_monthly
+  transaction_cost_bps: 5
+  risk_free_rate: 0.0
