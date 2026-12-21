@@ -2,6 +2,17 @@
 
 A research-only, reproducible portfolio simulation engine for a **$10,000,000 USD** multi-asset ETF portfolio.
 
+## Project status
+
+The repository is in its engineering-foundation milestone. Existing backtest output is provisional and must not be used to draw investment conclusions until the data and accounting milestones are complete.
+
+See:
+- [System architecture](docs/architecture/system-overview.md)
+- [Market-data flow](docs/architecture/data-flow.md)
+- [Accounting specification](docs/architecture/accounting-model.md)
+- [Execution specification](docs/architecture/execution-model.md)
+- [Phase 0 acceptance criteria](docs/phases/phase-0-acceptance.md)
+
 ## Initial universe
 
 | Ticker | Exposure |
@@ -17,15 +28,15 @@ A research-only, reproducible portfolio simulation engine for a **$10,000,000 US
 | GLD | Gold |
 | DBC | Broad commodities |
 
-## MVP capabilities
+## MVP capabilities under development
 
 - Yahoo Finance daily history ingestion, including OHLCV, adjusted close, dividends and splits.
-- Coverage and data-quality audit with CSV report.
+- Coverage and data-quality audit.
 - Buy-and-hold and equal-weight portfolios.
 - Twice-monthly scheduled rebalancing.
-- Proportional transaction costs and portfolio accounting.
-- CAGR, volatility, Sharpe ratio, maximum drawdown and turnover metrics.
-- Configurable, deterministic runs and automated tests.
+- Portfolio accounting and configurable transaction costs.
+- Performance and risk analytics.
+- Reproducible configuration and automated tests.
 
 ## Quick start
 
@@ -47,25 +58,19 @@ Edit `config/default.yaml` to change capital, tickers, data range, rebalance dat
 
 Yahoo Finance access through `yfinance` is unofficial and subject to provider terms. This project is for research and education. It does not place trades or connect to a brokerage.
 
-ETF histories begin at each fund's actual inception. The engine does not silently substitute index proxies or fabricate pre-inception returns. Adjusted close is a vendor-provided adjustment series and should be validated before relying on it for total-return accounting.
+ETF histories begin at each fund's actual inception. The engine does not silently substitute index proxies or fabricate pre-inception returns. Adjusted close is a vendor-provided adjustment series and is not an executable historical price.
 
-The initial simulator uses daily close-based portfolio valuation and a simple proportional transaction-cost model. It does not yet model bid-ask spreads, market impact, intraday execution, NAV premiums/discounts, taxes, historical holdings or point-in-time index membership. Rebalance signals are formed using data available through the prior session and applied at the next session close to avoid same-close look-ahead.
+The current accounting implementation is a scaffold. It does not yet provide complete distribution and split accounting, next-session execution, realistic spreads or market impact. Backtest results must not be interpreted as validated investment performance.
 
-Backtest results are research hypotheses, not investment recommendations. Robustness, walk-forward testing and realistic execution modelling are required before drawing conclusions.
+## Development principles
 
-## Project structure
+- Preserve raw downloaded files separately from normalized research inputs.
+- Never forward-fill prices across missing observations without an explicit policy.
+- Record configuration and data retrieval timestamps.
+- Use point-in-time instrument availability; do not fabricate pre-inception ETF returns.
+- Treat backtest results as hypotheses requiring walk-forward and robustness testing.
+- Keep accounting independent of strategy and optimizer implementations.
 
-```
-src/portfolio_sim/
-  cli.py
-  config.py
-  data/yahoo.py
-  data/validation.py
-  portfolio/accounting.py
-  portfolio/rebalance.py
-  strategies/equal_weight.py
-  backtest/engine.py
-  backtest/metrics.py
-tests/
-config/default.yaml
-```
+## Development workflow
+
+Work on a phase-specific branch, add tests and documentation, and open a pull request into `main`. Do not merge a phase until its acceptance criteria and CI checks pass.

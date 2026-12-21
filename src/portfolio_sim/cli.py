@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pandas as pd
 
+from portfolio_sim.backtest.engine import run_equal_weight
 from portfolio_sim.config import load_config
 from portfolio_sim.data.validation import audit_directory
 from portfolio_sim.data.yahoo import download_history
-from portfolio_sim.backtest.engine import run_equal_weight
 
 
 def main() -> None:
