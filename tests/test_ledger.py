@@ -199,7 +199,8 @@ def test_split_preserves_total_cost_basis_and_adjusts_average_basis() -> None:
 
     assert split_state.positions["SPY"] == D("6")
     assert split_state.cost_basis["SPY"] == D("300")
-    assert split_state.cost_basis["SPY"] / split_state.positions["SPY"] == D("50")
+    assert state.average_cost("SPY") == D("60")
+    assert split_state.average_cost("SPY") == D("50")
 
 
 def test_payables_reduce_nav_and_settlement_does_not_change_nav() -> None:
@@ -212,6 +213,13 @@ def test_payables_reduce_nav_and_settlement_does_not_change_nav() -> None:
     ])
 
     assert accrued.nav() == D("1005")
+    assert accrued.nav_components() == {
+        "cash": D("800"),
+        "market_value": D("220"),
+        "receivables": D("0"),
+        "payables": D("15"),
+        "nav": D("1005"),
+    }
 
     settled = apply_event(
         accrued,
