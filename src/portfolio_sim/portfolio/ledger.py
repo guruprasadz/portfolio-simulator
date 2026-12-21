@@ -85,6 +85,35 @@ class DistributionSettlement(LedgerEvent):
 
 
 @dataclass(frozen=True, slots=True)
+class DistributionDeclaration(LedgerEvent):
+    """Recognize a per-share distribution for shares held at the ex-date boundary.
+
+    The event must be sequenced before any ex-date fills. Its receivable is
+    calculated from the position quantity immediately before this event.
+    """
+
+    entitlement_id: str
+    ticker: str
+    amount_per_share: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class PayableAccrual(LedgerEvent):
+    """Recognize an accrued portfolio liability."""
+
+    payable_id: str
+    amount: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class PayableSettlement(LedgerEvent):
+    """Pay down an existing liability from portfolio cash."""
+
+    payable_id: str
+    amount: Decimal
+
+
+@dataclass(frozen=True, slots=True)
 class Split(LedgerEvent):
     """A split ratio, expressed as new shares per old share."""
 
@@ -118,6 +147,8 @@ class PortfolioState:
     positions: dict[str, Decimal] = field(default_factory=dict)
     orders: dict[str, OrderState] = field(default_factory=dict)
     receivables: dict[str, Decimal] = field(default_factory=dict)
+    payables: dict[str, Decimal] = field(default_factory=dict)
+    cost_basis: dict[str, Decimal] = field(default_factory=dict)
     marks: dict[str, Decimal] = field(default_factory=dict)
     processed_event_ids: set[str] = field(default_factory=set)
     last_sequence: int = 0
@@ -127,6 +158,12 @@ class PortfolioState:
         """Return all unsettled distribution receivables."""
 
         return sum(self.receivables.values(), start=ZERO)
+
+    @property
+    def total_payables(self) -> Decimal:
+        """Return all outstanding portfolio liabilities."""
+
+        return sum(self.payables.values(), start=ZERO)
 
     def nav(self) -> Decimal:
         """Calculate NAV; fail if any held position lacks a valuation mark."""
@@ -146,7 +183,7 @@ class PortfolioState:
             ),
             start=ZERO,
         )
-        return self.cash + market_value + self.total_receivables
+        return self.cash + market_value + self.total_receivables - self.total_payables
 
 
 def _require_positive(value: Decimal, field_name: str) -> None:
@@ -215,6 +252,16 @@ def apply_event(state: PortfolioState, event: LedgerEvent) -> PortfolioState:
         )
         if new_cash < ZERO:
             raise ValueError("Fill would create a negative cash balance")
+        current_quantity = next_state.positions.get(event.ticker, ZERO)
+        current_basis = next_state.cost_basis.get(event.ticker, ZERO)
+        if event.side is Side.BUY:
+            next_state.cost_basis[event.ticker] = current_basis + notional
+        elif new_quantity == ZERO:
+            next_state.cost_basis[event.ticker] = ZERO
+        else:
+            basis_removed = current_basis * event.quantity / current_quantity
+            next_state.cost_basis[event.ticker] = current_basis - basis_removed
+
         next_state.cash = new_cash
         next_state.positions[event.ticker] = new_quantity
         next_state.orders[event.order_id] = OrderState(
@@ -240,6 +287,21 @@ def apply_event(state: PortfolioState, event: LedgerEvent) -> PortfolioState:
             raise ValueError("Distribution entitlement requires a long position")
         next_state.receivables[event.entitlement_id] = event.amount
 
+    elif isinstance(event, DistributionDeclaration):
+        _require_positive(event.amount_per_share, "Distribution amount per share")
+        if not event.entitlement_id.strip():
+            raise ValueError("Entitlement ID must not be empty")
+        if event.entitlement_id in next_state.receivables:
+            raise ValueError("Distribution entitlement ID must be unique")
+        if not event.ticker or event.ticker != event.ticker.upper():
+            raise ValueError("Ticker must be a non-empty uppercase symbol")
+        entitled_quantity = next_state.positions.get(event.ticker, ZERO)
+        if entitled_quantity <= ZERO:
+            raise ValueError("Distribution declaration requires an entitled long position")
+        next_state.receivables[event.entitlement_id] = (
+            entitled_quantity * event.amount_per_share
+        )
+
     elif isinstance(event, DistributionSettlement):
         _require_positive(event.amount, "Settlement amount")
         outstanding = next_state.receivables.get(event.entitlement_id)
@@ -254,12 +316,36 @@ def apply_event(state: PortfolioState, event: LedgerEvent) -> PortfolioState:
             next_state.receivables[event.entitlement_id] = remaining
         next_state.cash += event.amount
 
+    elif isinstance(event, PayableAccrual):
+        _require_positive(event.amount, "Payable amount")
+        if not event.payable_id.strip() or event.payable_id in next_state.payables:
+            raise ValueError("Payable ID must be non-empty and unique")
+        next_state.payables[event.payable_id] = event.amount
+
+    elif isinstance(event, PayableSettlement):
+        _require_positive(event.amount, "Payable settlement amount")
+        outstanding = next_state.payables.get(event.payable_id)
+        if outstanding is None:
+            raise ValueError("Settlement references an unknown payable")
+        if event.amount > outstanding:
+            raise ValueError("Settlement exceeds the outstanding payable")
+        if next_state.cash < event.amount:
+            raise ValueError("Payable settlement would create a negative cash balance")
+        remaining = outstanding - event.amount
+        if remaining == ZERO:
+            del next_state.payables[event.payable_id]
+        else:
+            next_state.payables[event.payable_id] = remaining
+        next_state.cash -= event.amount
+
     elif isinstance(event, Split):
         _require_positive(event.ratio, "Split ratio")
         quantity = next_state.positions.get(event.ticker, ZERO)
         if quantity <= ZERO:
             raise ValueError("Split requires an existing long position")
         next_state.positions[event.ticker] = quantity * event.ratio
+        # Total cost basis is unchanged; the implied per-share basis adjusts
+        # inversely with the split ratio.
 
     elif isinstance(event, ValuationMark):
         _require_positive(event.price, "Valuation price")
