@@ -7,7 +7,7 @@ import pandas as pd
 from portfolio_sim.backtest.engine import run_equal_weight
 from portfolio_sim.config import load_config
 from portfolio_sim.data.validation import audit_directory
-from portfolio_sim.data.yahoo import download_history
+from portfolio_sim.data.yahoo import download_history, load_history
 
 
 def main() -> None:
@@ -22,20 +22,30 @@ def main() -> None:
 
     if args.command == "download":
         download_history(
-            tickers, config["data"]["start"], config["data"]["end"],
+            tickers,
+            config["data"]["start"],
+            config["data"]["end"],
             config["data"]["raw_directory"],
+            config["data"].get("normalized_directory"),
         )
         print(f"Downloaded {len(tickers)} ticker histories.")
+        print(
+            "Normalized Parquet snapshots written to "
+            f"{config['data'].get('normalized_directory', 'data/normalized')}."
+        )
     elif args.command == "audit":
-        report = audit_directory(config["data"]["raw_directory"])
+        report = audit_directory(
+            config["data"]["raw_directory"],
+            config["data"].get("calendar", "XNYS"),
+        )
         Path("reports").mkdir(exist_ok=True)
         report.to_csv("reports/yahoo_coverage_report.csv", index=False)
         print(report.to_string(index=False))
+        print("Saved reports/yahoo_coverage_report.csv")
     elif args.command == "backtest":
         frames = []
         for ticker in tickers:
-            path = Path(config["data"]["raw_directory"]) / f"{ticker}.csv"
-            frame = pd.read_csv(path, index_col="Date", parse_dates=True)
+            frame = load_history(ticker, config["data"]["raw_directory"])
             frames.append(frame["Adj Close"].rename(ticker))
         prices = pd.concat(frames, axis=1).dropna().sort_index()
         result, metrics = run_equal_weight(

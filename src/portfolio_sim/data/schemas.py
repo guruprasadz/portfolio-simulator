@@ -7,7 +7,7 @@ mapping source-specific semantics into these records.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from typing import Any
 from uuid import uuid4
 
@@ -66,7 +66,7 @@ class RetrievalSnapshot:
             requested_start=request.start,
             requested_end=request.end,
             interval=request.interval,
-            retrieved_at=datetime.now(timezone.utc),
+            retrieved_at=datetime.now(UTC),
             adapter_version=adapter_version,
             source_hashes=source_hashes,
             status="success",

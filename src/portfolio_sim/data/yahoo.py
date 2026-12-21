@@ -17,6 +17,7 @@ from portfolio_sim.data.schemas import (
     RetrievalRequest,
     RetrievalSnapshot,
 )
+from portfolio_sim.data.storage import persist_bundle
 
 ADAPTER_VERSION = "1"
 PROVIDER_NAME = "yahoo"
@@ -65,9 +66,18 @@ def normalize_yahoo_history(
     bars["session_date"] = source.index
     for column in ["Open", "High", "Low", "Close", "Adj Close", "Volume"]:
         normalized_name = column.lower().replace(" ", "_")
-        bars[normalized_name] = source[column] if column in source.columns else pd.NA
+        if column in source.columns:
+            bars[normalized_name] = source[column]
+        elif column == "Adj Close":
+            bars[normalized_name] = pd.Series(
+                float("nan"), index=source.index, dtype="float64"
+            )
+        else:
+            bars[normalized_name] = source[column]
     bars["currency"] = "USD"
-    bars["exchange"] = pd.NA
+    bars["exchange"] = pd.Series(
+        [None] * len(source), index=source.index, dtype="string"
+    )
     bars["provider"] = PROVIDER_NAME
     bars["snapshot_id"] = snapshot_id
     bars = bars.reset_index(drop=True)
@@ -124,8 +134,17 @@ class YahooFinanceProvider:
 
     provider_name = PROVIDER_NAME
 
-    def __init__(self, raw_directory: str | Path = "data/raw") -> None:
+    def __init__(
+        self,
+        raw_directory: str | Path = "data/raw",
+        normalized_directory: str | Path | None = None,
+    ) -> None:
         self.raw_directory = Path(raw_directory)
+        self.normalized_directory = (
+            Path(normalized_directory)
+            if normalized_directory is not None
+            else self.raw_directory.parent / "normalized"
+        )
 
     def fetch_daily(
         self,
@@ -165,12 +184,14 @@ class YahooFinanceProvider:
             bars, distributions, splits = normalize_yahoo_history(
                 frame, ticker, snapshot.snapshot_id
             )
-            bundles[ticker] = MarketDataBundle(
+            bundle = MarketDataBundle(
                 bars=bars,
                 distributions=distributions,
                 splits=splits,
                 snapshot=snapshot,
             )
+            persist_bundle(bundle, ticker, self.normalized_directory)
+            bundles[ticker] = bundle
 
         metadata_path = snapshot_directory / f"snapshot_{snapshot.snapshot_id}.json"
         metadata_path.write_text(
@@ -185,9 +206,13 @@ def download_history(
     start: str = "2006-01-01",
     end: str | None = None,
     output_dir: str | Path = "data/raw",
+    normalized_dir: str | Path | None = None,
 ) -> dict[str, pd.DataFrame]:
     """Backward-compatible downloader returning normalized bars by ticker."""
-    provider = YahooFinanceProvider(raw_directory=output_dir)
+    provider = YahooFinanceProvider(
+        raw_directory=output_dir,
+        normalized_directory=normalized_dir,
+    )
     bundles = provider.fetch_daily(
         tickers=tuple(tickers),
         start=date.fromisoformat(start),
@@ -204,7 +229,10 @@ def load_history(ticker: str, data_dir: str | Path = "data/raw") -> pd.DataFrame
     path = Path(data_dir) / f"{ticker.upper()}.csv"
     if not path.exists():
         raise FileNotFoundError(path)
-    frame = pd.read_csv(path, index_col="Date", parse_dates=True)
-    index = pd.DatetimeIndex(frame.index)
-    frame.index = index.tz_localize(None).normalize() if index.tz is not None else index.normalize()
+    frame = pd.read_csv(path, index_col="Date")
+    # Yahoo CSV timestamps are exchange-local session labels. Extract the date
+    # before any UTC conversion so daylight-saving offsets cannot shift a day.
+    session_labels = pd.Index(frame.index).astype(str).str.slice(0, 10)
+    frame.index = pd.DatetimeIndex(pd.to_datetime(session_labels, errors="raise"))
+    frame.index.name = "session_date"
     return frame.sort_index()
