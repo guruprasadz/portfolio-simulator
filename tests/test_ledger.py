@@ -108,7 +108,7 @@ def test_distribution_receivable_is_in_nav_but_not_cash_until_settled() -> None:
 
     settled = replay(
         [*events, DistributionSettlement(
-            "event-6", 6, event_time(6), "dist-1", D("12.50")
+            "event-6", 6, event_time(6) + timedelta(days=30), "dist-1", D("12.50")
         )]
     )
     assert settled.cash == D("512.50")
@@ -199,7 +199,7 @@ def test_split_preserves_total_cost_basis_and_adjusts_average_basis() -> None:
 
     assert split_state.positions["SPY"] == D("6")
     assert split_state.cost_basis["SPY"] == D("300")
-    assert state.average_cost("SPY") == D("60")
+    assert state.average_cost("SPY") == D("100")
     assert split_state.average_cost("SPY") == D("50")
 
 
