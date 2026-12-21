@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -9,7 +10,7 @@ from portfolio_sim.strategies.equal_weight import target_weights
 def test_equal_weight_sums_to_one():
     weights = target_weights(["SPY", "AGG", "GLD"])
     assert weights.sum() == pytest.approx(1.0)
-    assert (weights == pytest.approx(1 / 3)).all()
+    assert np.allclose(weights.to_numpy(), np.full(3, 1 / 3))
 
 
 def test_twice_monthly_schedule_uses_available_sessions():
