@@ -211,7 +211,7 @@ def test_payables_reduce_nav_and_settlement_does_not_change_nav() -> None:
         PayableAccrual("event-5", 5, event_time(5), "vendor-fee-1", D("15")),
     ])
 
-    assert accrued.nav() == D("1105")
+    assert accrued.nav() == D("1005")
 
     settled = apply_event(
         accrued,
