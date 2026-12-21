@@ -1,0 +1,11 @@
+ticker,rows,first_date,last_date,duplicate_dates,dates_sorted,missing_required_columns,missing_values_required_fields,missing_values_adj_close,missing_values_volume,missing_values_by_field,invalid_ohlc_rows,non_positive_prices,non_finite_prices,negative_volume_rows,dividend_events,split_events,calendar_name,calendar_sessions_checked,missing_expected_sessions,missing_expected_session_dates
+AGG,5274,2006-01-03,2026-12-18,0,True,,0,0,0,{},0,0,0,0,252,0,XNYS,5274,0,
+DBC,5251,2006-02-06,2026-12-18,0,True,,0,0,0,{},0,0,0,0,9,0,XNYS,5251,0,
+EEM,5274,2006-01-03,2026-12-18,0,True,,0,0,0,{},0,0,0,0,44,1,XNYS,5274,0,
+EFA,5274,2006-01-03,2026-12-18,0,True,,0,0,0,{},0,0,0,0,41,0,XNYS,5274,0,
+GLD,5274,2006-01-03,2026-12-18,0,True,,0,0,0,{},0,0,0,0,0,0,XNYS,5274,0,
+IEF,5274,2006-01-03,2026-12-18,0,True,,0,0,0,{},0,0,0,0,252,0,XNYS,5274,0,
+IWM,5274,2006-01-03,2026-12-18,0,True,,0,0,0,{},0,0,0,0,84,0,XNYS,5274,0,
+SPY,5274,2006-01-03,2026-12-18,0,True,,0,0,0,{},0,0,0,0,84,0,XNYS,5274,0,
+TIP,5274,2006-01-03,2026-12-18,0,True,,0,0,0,{},0,0,0,0,183,0,XNYS,5274,0,
+VNQ,5274,2006-01-03,2026-12-18,0,True,,0,0,0,{},0,0,0,0,83,0,XNYS,5274,0,
