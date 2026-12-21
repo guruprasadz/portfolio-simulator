@@ -168,8 +168,16 @@ class PortfolioState:
 
         return sum(self.payables.values(), start=ZERO)
 
-    def nav(self) -> Decimal:
-        """Calculate NAV; fail if any held position lacks a valuation mark."""
+    def average_cost(self, ticker: str) -> Decimal:
+        """Return the weighted-average per-share cost basis for a position."""
+
+        quantity = self.positions.get(ticker, ZERO)
+        if quantity == ZERO:
+            return ZERO
+        return self.cost_basis.get(ticker, ZERO) / quantity
+
+    def nav_components(self) -> dict[str, Decimal]:
+        """Return independently inspectable components of portfolio NAV."""
 
         missing = sorted(
             ticker
@@ -186,7 +194,24 @@ class PortfolioState:
             ),
             start=ZERO,
         )
-        return self.cash + market_value + self.total_receivables - self.total_payables
+        components = {
+            "cash": self.cash,
+            "market_value": market_value,
+            "receivables": self.total_receivables,
+            "payables": self.total_payables,
+        }
+        components["nav"] = (
+            components["cash"]
+            + components["market_value"]
+            + components["receivables"]
+            - components["payables"]
+        )
+        return components
+
+    def nav(self) -> Decimal:
+        """Calculate NAV from cash, marked positions, receivables and payables."""
+
+        return self.nav_components()["nav"]
 
 
 def _require_positive(value: Decimal, field_name: str) -> None:
