@@ -148,7 +148,9 @@ class PortfolioState:
     orders: dict[str, OrderState] = field(default_factory=dict)
     receivables: dict[str, Decimal] = field(default_factory=dict)
     receivable_timestamps: dict[str, datetime] = field(default_factory=dict)
+    processed_entitlement_ids: set[str] = field(default_factory=set)
     payables: dict[str, Decimal] = field(default_factory=dict)
+    processed_payable_ids: set[str] = field(default_factory=set)
     cost_basis: dict[str, Decimal] = field(default_factory=dict)
     marks: dict[str, Decimal] = field(default_factory=dict)
     processed_event_ids: set[str] = field(default_factory=set)
@@ -282,18 +284,19 @@ def apply_event(state: PortfolioState, event: LedgerEvent) -> PortfolioState:
         _require_positive(event.amount, "Distribution amount")
         if not event.entitlement_id.strip():
             raise ValueError("Entitlement ID must not be empty")
-        if event.entitlement_id in next_state.receivables:
+        if event.entitlement_id in next_state.processed_entitlement_ids:
             raise ValueError("Distribution entitlement ID must be unique")
         if next_state.positions.get(event.ticker, ZERO) <= ZERO:
             raise ValueError("Distribution entitlement requires a long position")
         next_state.receivables[event.entitlement_id] = event.amount
         next_state.receivable_timestamps[event.entitlement_id] = event.timestamp
+        next_state.processed_entitlement_ids.add(event.entitlement_id)
 
     elif isinstance(event, DistributionDeclaration):
         _require_positive(event.amount_per_share, "Distribution amount per share")
         if not event.entitlement_id.strip():
             raise ValueError("Entitlement ID must not be empty")
-        if event.entitlement_id in next_state.receivables:
+        if event.entitlement_id in next_state.processed_entitlement_ids:
             raise ValueError("Distribution entitlement ID must be unique")
         if not event.ticker or event.ticker != event.ticker.upper():
             raise ValueError("Ticker must be a non-empty uppercase symbol")
@@ -304,6 +307,7 @@ def apply_event(state: PortfolioState, event: LedgerEvent) -> PortfolioState:
             entitled_quantity * event.amount_per_share
         )
         next_state.receivable_timestamps[event.entitlement_id] = event.timestamp
+        next_state.processed_entitlement_ids.add(event.entitlement_id)
 
     elif isinstance(event, DistributionSettlement):
         _require_positive(event.amount, "Settlement amount")
@@ -325,9 +329,13 @@ def apply_event(state: PortfolioState, event: LedgerEvent) -> PortfolioState:
 
     elif isinstance(event, PayableAccrual):
         _require_positive(event.amount, "Payable amount")
-        if not event.payable_id.strip() or event.payable_id in next_state.payables:
+        if (
+            not event.payable_id.strip()
+            or event.payable_id in next_state.processed_payable_ids
+        ):
             raise ValueError("Payable ID must be non-empty and unique")
         next_state.payables[event.payable_id] = event.amount
+        next_state.processed_payable_ids.add(event.payable_id)
 
     elif isinstance(event, PayableSettlement):
         _require_positive(event.amount, "Payable settlement amount")
